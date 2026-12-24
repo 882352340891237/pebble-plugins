@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
-const script = new vm.Script(['station_data', 'tides', 'services', 'plugin']
+const script = new vm.Script(['station_data', 'coast_data', 'coast', 'tides', 'services', 'plugin']
   .map(name => fs.readFileSync(path.join(root, 'src', `${name}.js`), 'utf8')).join('\n'));
 
 // A fresh run of the plugin, as the phone does for each request. `storage` carries over between runs.
@@ -20,7 +20,7 @@ function startPlugin({ now = null, position = null, clock = '24h', distance = 'k
     static now() { return fixedNow || Date.now(); }
   }
   const context = vm.createContext({
-    console: { log: text => { phone.log = text; } }, Date: PhoneDate, setTimeout, clearTimeout,
+    console: { log: text => { phone.log = text; } }, Date: PhoneDate, setTimeout, clearTimeout, atob,
     fetch: async url => {
       phone.requests.push(url);
       if (offline) throw new Error('offline');

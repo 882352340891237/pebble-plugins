@@ -10,18 +10,24 @@ var LOCATION_TIMEOUT_MS = 10 * 1000;
 var REFETCH_MS = 24 * 60 * MINUTE_MS;
 var STAND_IN_REFETCH_MS = 3 * 60 * MINUTE_MS;   // sooner, while the model stands in for a service that failed
 var RETRY_MS = 15 * MINUTE_MS;
-var MOVED_KM = 5;
+var MOVED_KM = 2;                         // between shores, for tides that don't come from a station
+var STATION_SLACK_KM = 3;
+var AT_SHORE_KM = 1;                      // closer than this, the map can't tell which way the water is
 var SERIES_LENGTH = 8;
 var NEARBY_KM = 100;
 var RESULT_COUNT = 30;
 var FEET_PER_METRE = 3.28084;
 
 var CHOSEN_KEY = 'chosenStation';   // station key picked in the settings; missing means "where I am"
-var UNIT_KEY = 'heightUnit';        // "m", "ft", or missing for the Pebble app's own setting
+var UNIT_KEY = 'heightUnit';        // "m" (and km), "ft" (and miles), or missing for the Pebble app's own setting
 var CACHE_KEY = 'tides';
 var POSITION_KEY = 'position';      // last position, rounded to about 1 km, and when it was found
 var FAILED_KEY = 'failed';
+var NO_POSITION_KEY = 'noPosition'; // when a look for the position last failed
 
+var MILES_PER_KM = 0.621371;
+var DIRECTIONS = [['N', 'North'], ['NE', 'North-east'], ['E', 'East'], ['SE', 'South-east'], ['S', 'South'], ['SW', 'South-west'],
+  ['W', 'West'], ['NW', 'North-west']];
 var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function load(key) {
@@ -39,21 +45,66 @@ function save(key, value) {
 
 // ---- Where ----
 
-// Resolves to {latitude, longitude, time}, rounded. A failed look falls back on the last position found.
+// The sea nearest to an exact position, coarse enough to keep: {km, shoreKm, bearing, latitude, longitude, isAtSea,
+// station}, or null. km is 0 out at sea. station is a key, for the station nearest to that shore by water.
+function lookForSea(latitude, longitude) {
+  var sea = nearestSea(latitude, longitude);
+  if (!sea) return null;
+  var station = COAST_DATA.stationCount === stations().length ? stations()[sea.station] : null;
+  // Out at sea the water is where you are.
+  var isOut = sea.isAtSea && sea.km > AT_SHORE_KM;
+  var point = isOut ? roundPosition(latitude, longitude) : sea;
+  return {
+    km: isOut ? 0 : Math.round(sea.km * 10) / 10, shoreKm: Math.round(sea.km), bearing: Math.round(sea.bearing / 5) * 5 % 360, isAtSea: isOut,
+    latitude: Math.round(point.latitude * 1000) / 1000, longitude: Math.round(point.longitude * 1000) / 1000,
+    station: station ? station.key : null,
+  };
+}
+
+// Resolves to {latitude, longitude, time, sea}, the position rounded. A failed look falls back on the last one found.
 function findPosition(maxAgeMs) {
   var last = load(POSITION_KEY);
+  if (last && last.sea === undefined) last = null;   // saved by version 1.0.0
   var age = last ? Date.now() - last.time : -1;
   if (last && age >= 0 && age < maxAgeMs) return Promise.resolve(last);
   return new Promise(function (resolve, reject) {
     navigator.geolocation.getCurrentPosition(function (position) {
       var found = roundPosition(position.coords.latitude, position.coords.longitude);
       found.time = Date.now();
+      found.sea = lookForSea(position.coords.latitude, position.coords.longitude);
       save(POSITION_KEY, found);
       resolve(found);
     }, function (error) {
       if (last) resolve(last);
       else reject(new Error('No location (' + ((error && error.message) || 'unknown') + '). Allow it, or pick a station in the Tides settings.'));
     }, { enableHighAccuracy: false, timeout: LOCATION_TIMEOUT_MS, maximumAge: maxAgeMs });
+  });
+}
+
+// Where the tides should come from: a station's key, or the point to ask a service about. null when there's no sea near.
+function tidePlace(position) {
+  var sea = position.sea;
+  var near = stationsNear(position.latitude, position.longitude, STATION_REACH_KM)[0];
+  // A station closer than any shore on the map is up a river or on an island too small for the map. Stations and
+  // shores can be a few km out, so one on the map's own water needs a clear lead.
+  var isOffMap = near && (!sea || near.km + STATION_SLACK_KM < sea.shoreKm ||
+    (near.km < sea.shoreKm && (!sea.station || isRiverStation(near.station))));
+  if (isOffMap) return { station: near.station.key };
+  if (!sea) return null;
+  return sea.station ? { station: sea.station } : { station: null, latitude: sea.latitude, longitude: sea.longitude };
+}
+
+// The nearest sea for someone who picked a station: nice to have, so no location is no problem.
+function findSeaQuietly() {
+  var failed = load(NO_POSITION_KEY);
+  var age = failed ? Date.now() - failed : -1;
+  if (age >= 0 && age < LOCATION_MS) return Promise.resolve(null);
+  return findPosition(LOCATION_MS).then(function (position) {
+    save(NO_POSITION_KEY, null);
+    return position.sea;
+  }, function () {
+    save(NO_POSITION_KEY, Date.now());
+    return null;
   });
 }
 
@@ -87,14 +138,23 @@ function fetchForPlace(place) {
   });
 }
 
-// Resolves to the cached or fetched tides: {place, fetched, tides, service, name, latitude, longitude, isStandIn}.
+// Resolves to {cache, sea}. cache: {place, fetched, tides, service, name, latitude, longitude, isStandIn}.
 function currentTides(isSettings) {
   var station = chosenStation();
-  var where = station ? Promise.resolve({ station: station.key })
-    : findPosition(isSettings ? 0 : LOCATION_MS).then(function (position) {
-      return { station: null, latitude: position.latitude, longitude: position.longitude };
+  if (station) {
+    return Promise.all([tidesFor({ station: station.key }, isSettings), findSeaQuietly()]).then(function (results) {
+      return { cache: results[0], sea: results[1] };
     });
-  return where.then(function (place) {
+  }
+  return findPosition(isSettings ? 0 : LOCATION_MS).then(function (position) {
+    var place = tidePlace(position);
+    if (!place) return { cache: { tides: [] }, sea: null };
+    return tidesFor(place, isSettings).then(function (cache) { return { cache: cache, sea: position.sea }; });
+  });
+}
+
+function tidesFor(place, isSettings) {
+  return Promise.resolve().then(function () {
     var cache = load(CACHE_KEY);
     var usable = isUsable(cache, place);
     if (usable && isFresh(cache)) return cache;
@@ -193,7 +253,26 @@ function heightProperty(metres, units) {
   };
 }
 
-function toProperties(cache, around, now, units) {
+// How far and which way the nearest sea is. The map is good to about half a kilometre, so whole numbers will do.
+function seaProperties(sea, units) {
+  if (!sea) return {};
+  var unit = units.feet ? 'mi' : 'km';
+  var isHere = sea.isAtSea || sea.km < AT_SHORE_KM;
+  var distance = Math.max(1, Math.round(sea.km * (units.feet ? MILES_PER_KM : 1)));
+  var far = isHere ? '<1 ' + unit : distance + ' ' + unit;
+  var properties = {
+    sea_distance: { numericValue: { value: isHere ? 0 : distance, unit: unit }, shortText: { text: far }, longText: { text: sea.isAtSea ? 'At sea' : far } },
+  };
+  if (!isHere) {
+    var direction = DIRECTIONS[Math.round(sea.bearing / 45) % 8];
+    properties.sea_direction = {
+      numericValue: { value: sea.bearing, unit: '°' }, shortText: { text: direction[0] }, longText: { text: direction[1] },
+    };
+  }
+  return properties;
+}
+
+function toProperties(cache, sea, around, now, units) {
   var next = around.ahead[0];
   var last = around.last;
   var type = next.high ? 'High' : 'Low';
@@ -219,6 +298,7 @@ function toProperties(cache, around, now, units) {
     properties[entry[0]] = timeProperty(tide.time, units);
     properties[entry[0] + '_height'] = heightProperty(tide.height, units);
   });
+  Object.assign(properties, seaProperties(sea, units));
   if (last) {
     properties.last_tide = timeProperty(last.time, units);
     properties.last_tide_height = heightProperty(last.height, units);
@@ -248,16 +328,17 @@ Pebble.registerSourceHandler(function (request, respond) {
   if (Pebble.subscribeSource) Pebble.subscribeSource({ category: 'preferences', item: 'units' });
   return Promise.all([currentTides(false), readUnits()]).then(function (results) {
     var now = Date.now() / 1000;
-    var around = tidesAround(results[0].tides, now);
+    var cache = results[0].cache;
+    var around = tidesAround(cache.tides, now);
     if (!around.ahead.length) {
       // Far from any sea there is nothing to show, and that is a proper answer.
-      if (!results[0].tides.length) respond.data({ validUntilMs: Date.now() + LOCATION_MS, instances: [] });
+      if (!cache.tides.length) respond.data({ validUntilMs: Date.now() + LOCATION_MS, instances: [] });
       else respond.error('PLUGIN_UNAVAILABLE', 'The saved tides have run out. Check the internet connection.');
       return;
     }
     respond.data({
       validUntilMs: Math.min(Date.now() + ANSWER_MS, around.ahead[0].time * 1000),
-      instances: [{ instanceId: 'station', properties: toProperties(results[0], around, now, results[1]) }],
+      instances: [{ instanceId: 'station', properties: toProperties(cache, results[0].sea, around, now, results[1]) }],
     });
   }).catch(function (error) {
     respond.error(/^No location/.test(error.message) ? 'PERMISSION_DENIED' : 'PLUGIN_UNAVAILABLE', error.message);
@@ -286,20 +367,24 @@ function settingsState() {
   var chosen = chosenStation();
   var state = { chosen: chosen ? stationRow(chosen) : null, unit: load(UNIT_KEY), tides: [] };
   return Promise.all([currentTides(true), readUnits()]).then(function (results) {
-    var cache = results[0];
+    var cache = results[0].cache;
+    var sea = results[0].sea;
     var units = results[1];
     var service = SERVICES[cache.service];
     var now = Date.now() / 1000;
     var around = tidesAround(cache.tides, now);
     state.nearby = nearbyRows();
     if (!cache.tides.length) {
-      state.problem = 'There is no sea within about 30 km of here. Pick a station if you need one.';
+      state.problem = 'There is no sea with tides near here. Pick a station if you need one.';
       return state;
     }
     state.place = {
       name: cache.name, service: service.name, level: service.level, notice: service.notice || null, isStandIn: !!cache.isStandIn,
-      km: cache.place.station ? null : Math.round(distanceKm(cache.place.latitude, cache.place.longitude, cache.latitude, cache.longitude)),
     };
+    if (sea) {
+      var words = seaProperties(sea, units);
+      state.sea = { distance: words.sea_distance.longText.text, isAtSea: sea.isAtSea, direction: words.sea_direction ? words.sea_direction.longText.text : null, bearing: sea.bearing };
+    }
     state.now = around.last && around.ahead[0] ? heightText(heightNow(around.last, around.ahead[0], now), units, true) : null;
     state.rising = !!around.ahead[0] && around.ahead[0].high;
     state.tides = around.ahead.slice(0, SERIES_LENGTH).map(function (tide) {

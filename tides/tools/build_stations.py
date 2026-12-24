@@ -71,6 +71,10 @@ def without_shouting(name):
     return re.sub(r'\b[A-Z][A-Z]{2,}\b', lambda word: word[0] if word[0] in ('USCG', 'NASA', 'USA') else word[0].title(), name)
 
 
+# NOAA lists it on the wrong side of the date line.
+NOAA_LONGITUDE_FIXES = {'TPT2891': -169.917}
+
+
 def noaa_stations():
     url = 'https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=tidepredictions'
     rows = []
@@ -79,7 +83,8 @@ def noaa_stations():
         state = station['state']
         if state and not re.search(rf'\b{state}\b', name):
             name += f', {state}'
-        rows.append([station['id'], name, thousandths(station['lat']), thousandths(station['lng'])])
+        longitude = NOAA_LONGITUDE_FIXES.get(station['id'], station['lng'])
+        rows.append([station['id'], name, thousandths(station['lat']), thousandths(longitude)])
     return rows
 
 

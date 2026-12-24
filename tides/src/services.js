@@ -2,7 +2,8 @@
 // The tide services. Each fetcher resolves to {tides, name?, latitude, longitude}, or rejects.
 //
 // What leaves the phone: a station's id, for every service that has stations. Kartverket (Norway) and Open-Meteo
-// (everywhere else) answer for positions, so they get one rounded to a square of about 1 km.
+// (everywhere else) answer for positions, so they get the point on the shore nearest to you, rounded to a square of
+// about 1 km.
 
 var REQUEST_TIMEOUT_MS = 20 * 1000;
 var DAYS_BACK = 1;       // for the last tide before now
@@ -194,9 +195,15 @@ function fetchKartverket(latitude, longitude) {
 // several continents (190 stations compared, December 2026).
 var MODEL_LAG_SECONDS = 30 * 60;
 
+// Water across a piece of land counts as this much farther for each shore in between, so a place on a neck of land gets
+// its own side.
+var LAND_PENALTY_KM = 10;
+
 // Resolves with no tides when there's no sea within about 30 km.
 function fetchOpenMeteo(latitude, longitude) {
   var points = seaCandidates(latitude, longitude);
+  var shore = nearestSea(latitude, longitude);
+  var water = shore ? shore.offshore : { latitude: latitude, longitude: longitude };
   function list(field) {
     return points.map(function (point) { return point[field].toFixed(3); }).join(',');
   }
@@ -215,8 +222,9 @@ function fetchOpenMeteo(latitude, longitude) {
         }
       });
       if (tides.length < 2) return;
-      // Your own square always wins.
-      var km = i === 0 ? 0 : distanceKm(latitude, longitude, place.latitude, place.longitude);
+      // The shore's own square wins, unless its water is on the other side of land.
+      var km = (i === 0 ? 0 : distanceKm(latitude, longitude, place.latitude, place.longitude)) +
+        LAND_PENALTY_KM * shoresBetween(water, place);
       if (!nearest || km < nearest.km) nearest = { km: km, tides: tides, place: place };
     });
     return {
@@ -226,19 +234,12 @@ function fetchOpenMeteo(latitude, longitude) {
   });
 }
 
-// The best tides for a position: the nearest official station, Norway's service, or else the ocean model.
-// `official` in the answer is false when an official service should have answered but didn't.
+// Tides for a point on the shore without a station: Norway's service, or else the ocean model.
 function fetchForPosition(latitude, longitude) {
-  var near = stationsNear(latitude, longitude, STATION_REACH_KM)[0];
-  var official = near ? fetchStation(near.station)
-    : isNearNorway(latitude, longitude) ? fetchKartverket(latitude, longitude) : null;
-  if (!official) return fetchOpenMeteo(latitude, longitude);
-  return official.catch(function (error) {
-    console.log('tides: official service failed, ' + error.message);
-    return fetchOpenMeteo(latitude, longitude).then(function (result) {
-      // Inland Norway and Sweden end up here every time, and that's no failure.
-      result.isStandIn = !!near;
-      return result;
-    });
+  if (!isNearNorway(latitude, longitude)) return fetchOpenMeteo(latitude, longitude);
+  return fetchKartverket(latitude, longitude).catch(function (error) {
+    // Sweden's coast ends up here every time, and that's no failure.
+    console.log('tides: Kartverket failed, ' + error.message);
+    return fetchOpenMeteo(latitude, longitude);
   });
 }

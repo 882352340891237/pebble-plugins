@@ -34,6 +34,7 @@
   #results span:first-child { overflow-wrap: anywhere; min-width: 0; }
   .tide { display: flex; justify-content: space-between; gap: 16px; }
   .tide b { display: block; font-weight: 500; }
+  .sea { display: flex; align-items: center; gap: 8px; }
   .quiet { font-size: 14px; color: var(--quiet); }
   .left { flex: none; text-align: right; }
   p { margin: 8px 4px; }
@@ -55,11 +56,14 @@
     </div>
   </div>
 
-  <h1>Heights in</h1>
+  <p class="sea" id="sea" hidden><span id="seaText"></span>
+    <svg id="seaArrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2 20 21 12 16.5 4 21z" fill="currentColor"/></svg></p>
+
+  <h1>Units</h1>
   <div class="card">
     <label class="row choice"><input type="radio" name="unit" value="" checked> <span>Same as the Pebble app</span></label>
-    <label class="row choice"><input type="radio" name="unit" value="m"> <span>Metres</span></label>
-    <label class="row choice"><input type="radio" name="unit" value="ft"> <span>Feet</span></label>
+    <label class="row choice"><input type="radio" name="unit" value="m"> <span>Metres and kilometres</span></label>
+    <label class="row choice"><input type="radio" name="unit" value="ft"> <span>Feet and miles</span></label>
   </div>
 
   <h1>Next tides</h1>
@@ -118,6 +122,14 @@ function noteText(state) {
     'Times are in your phone’s time zone. Not for navigation.';
 }
 
+function showSea(sea) {
+  const text = !sea ? '' : sea.isAtSea ? 'You are at sea.' : `Nearest sea: ${sea.distance}${sea.direction ? ` ${sea.direction.toLowerCase()}` : ''}`;
+  element('sea').hidden = !sea;
+  element('seaText').textContent = text;
+  element('seaArrow').toggleAttribute('hidden', !sea || !sea.direction);
+  if (sea) element('seaArrow').style.transform = `rotate(${sea.bearing}deg)`;
+}
+
 function show(state) {
   chosenKey = state.chosen ? state.chosen.key : null;
   if (chosenKey) wantsPicker = false;
@@ -126,8 +138,8 @@ function show(state) {
   element('manual').checked = picking;
   element('picker').hidden = !picking;
   const { place } = state;
-  const distance = place && place.km ? `, ${place.km} km` : '';
-  element('located').textContent = !picking && place ? `: ${place.name}${distance}` : '';
+  element('located').textContent = !picking && place ? `: ${place.name}` : '';
+  showSea(state.sea);
   element('picked').textContent = state.chosen ? `: ${state.chosen.name}` : '';
   for (const unit of units) unit.checked = unit.value === (state.unit || '');
   if (picking && !element('search').value) {

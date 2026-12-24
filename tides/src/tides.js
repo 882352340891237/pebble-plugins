@@ -27,8 +27,8 @@ function roundPosition(latitude, longitude) {
   return { latitude: roundedLatitude, longitude: (column + 0.5) * 360 / columns - 180 };
 }
 
-// Your square, then two rings of eight around it, about 15 and 30 km out: the ocean model has no answer for
-// a square on land, and this finds the nearest sea in one request.
+// The square at the shore, then two rings of eight around it, about 15 and 30 km out: the ocean model has no answer
+// for a square on land, and this finds the nearest water it knows in one request.
 function seaCandidates(latitude, longitude) {
   var points = [roundPosition(latitude, longitude)];
   var stretch = 1 / Math.max(0.2, Math.cos(latitude * Math.PI / 180));
@@ -73,6 +73,11 @@ function stationsNear(latitude, longitude, reachKm) {
     return { station: station, km: distanceKm(latitude, longitude, station.latitude, station.longitude) };
   }).filter(function (entry) { return entry.km <= reachKm; })
     .sort(function (a, b) { return a.km - b.km; });
+}
+
+// Stations with no water near them on the map in coast_data.js.
+function isRiverStation(station) {
+  return COAST_DATA.riverStations.indexOf(stations().indexOf(station)) >= 0;
 }
 
 // Lower case without accents, so "trois rivieres" finds "Trois-Rivières".

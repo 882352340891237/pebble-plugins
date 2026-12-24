@@ -1,7 +1,7 @@
 {
   "name": "tides",
   "author": "Tides",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "keywords": ["pebble-plugin"],
   "license": "GPL-3.0-only",
   "private": true,
@@ -19,7 +19,7 @@
     "usesPermissions": [
       {
         "name": "Location",
-        "reason": "To find the nearest tide station. Or pick a station yourself.",
+        "reason": "To find the nearest sea and its tide station. Or pick a station yourself.",
         "required": false
       },
       {
@@ -43,7 +43,7 @@
       {
         "name": "Internet",
         "parameters": { "domains": ["vannstand.kartverket.no"] },
-        "reason": "To get tides for Norway. Sends your position, rounded to about 1 km.",
+        "reason": "To get tides for Norway. Sends the point on the shore nearest to you, or your own position out at sea, rounded to about 1 km.",
         "required": false
       },
       {
@@ -55,12 +55,12 @@
       {
         "name": "Internet",
         "parameters": { "domains": ["marine-api.open-meteo.com"] },
-        "reason": "To get tides everywhere else. Sends your position, rounded to about 1 km.",
+        "reason": "To get tides everywhere else. Sends the point on the shore nearest to you, or your own position out at sea, rounded to about 1 km.",
         "required": false
       }
     ],
     "plugin": {
-      "description": "High and low tides at the nearest official station, or one the user picked, with times and heights; elsewhere from an ocean model. For general interest, not for navigation.",
+      "description": "High and low tides for the nearest sea, from the official station on that water or one the user picked, else an ocean model, with times and heights. Also how far and which way the sea is. For general interest, not for navigation.",
       "script": "plugin.js",
       "sources": [
         {
@@ -81,6 +81,8 @@
             "height_now": ["numericValue", "shortText", "longText"],
             "rising": ["boolean", "shortText", "longText"],
             "summary": ["shortText", "longText"],
+            "sea_distance": ["numericValue", "shortText", "longText"],
+            "sea_direction": ["numericValue", "shortText", "longText"],
             "source": ["shortText", "longText"],
             "updated": ["timestamp"],
             "tide_times": ["series.timestamp", "series.shortText"],

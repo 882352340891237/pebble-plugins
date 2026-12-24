@@ -5,7 +5,7 @@ Plugins for Pebble watches. A plugin runs on the phone and gives data to any wat
 | Plugin | What it gives | Download |
 |---|---|---|
 | [Public Holidays](public-holidays/) | The next public holidays for your country and region | [public-holidays.pbw](https://github.com/882352340891237/pebble-plugins/raw/main/public-holidays/download/public-holidays.pbw) |
-| [Tides](tides/) | The next high and low tides, at the nearest station or one you pick | [tides.pbw](https://github.com/882352340891237/pebble-plugins/raw/main/tides/download/tides.pbw) |
+| [Tides](tides/) | The next high and low tides for the nearest sea or a station you pick, and how far and which way the sea is | [tides.pbw](https://github.com/882352340891237/pebble-plugins/raw/main/tides/download/tides.pbw) |
 
 ## Install
 

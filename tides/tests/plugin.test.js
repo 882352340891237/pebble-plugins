@@ -14,6 +14,7 @@ const { context: shared } = startPlugin();
 
 const LINZ_STATION = [-46.6, 168.35];
 const STANLEY = [-51.693, -57.85];
+const INLAND = [-51.82, -58.45];         // 5 km from the sea
 const NEW_YEAR = '2026-12-31T00:00:00Z';   // so the week ahead runs over two yearly tables
 
 // Answers like the services do, from the saved files.
@@ -136,7 +137,7 @@ test('positions are only sent rounded to 1 km, and only where there is no statio
 });
 
 test('every property and shape sent is declared in the manifest, and the other way round', async () => {
-  const { instances: [{ properties }] } = await start({ now: '2026-12-24T06:00:00Z', position: STANLEY }).read();
+  const { instances: [{ properties }] } = await start({ now: '2026-12-24T06:00:00Z', position: INLAND }).read();
   const sent = Object.fromEntries(Object.entries(properties).map(([name, shapes]) =>
     [name, Object.keys(shapes.series || shapes).map(shape => (shapes.series ? `series.${shape}` : shape)).sort()]));
   const declared = Object.fromEntries(Object.entries(manifest.plugin.sources[0].properties).map(([name, shapes]) => [name, [...shapes].sort()]));
@@ -219,11 +220,10 @@ test('a picked station needs no location, and can be undone', async () => {
   await assert.rejects(phone.read(), /PERMISSION_DENIED/);
   const { results } = await phone.settings({ type: 'search', text: 'galway' });
   assert.equal(results[0].key, 'marine:Galway');
-  const asked = phone.positionRequests;
   const picked = await phone.settings({ type: 'choose', key: 'marine:Galway' });
   assert.equal(picked.chosen.name, 'Galway');
   assert.ok(picked.tides.length);
-  assert.equal(phone.positionRequests, asked);
+  assert.equal(picked.sea, undefined);
   assert.equal((await phone.settings({ type: 'choose', key: null })).chosen, null);
 });
 
