@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Builds a plugin-only pbw: the plugin's script and its settings page, with nothing to install on the watch.
+top = '.'
+out = 'build'
+
+# A plugin ships as one script file, so these are joined, in this order, into plugin.js.
+SCRIPT_PARTS = ['src/holiday_data.js', 'src/place_data.js', 'src/lookup.js', 'src/plugin.js']
+
+
+def options(ctx):
+    ctx.load('pebble_sdk')
+
+
+def join_scripts(ctx):
+    parts = [ctx.path.find_node(part).read(encoding='utf-8') for part in SCRIPT_PARTS]
+    ctx.path.make_node('plugin.js').write('\n'.join(parts), encoding='utf-8')
+
+
+def configure(ctx):
+    join_scripts(ctx)
+    ctx.load('pebble_sdk')
+
+
+def build(ctx):
+    join_scripts(ctx)
+    ctx.load('pebble_sdk')
+    ctx.pbl_bundle(binaries=[])

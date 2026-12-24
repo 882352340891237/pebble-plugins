@@ -1,0 +1,8 @@
+build/
+node_modules/
+.lock-waf*
+__pycache__/
+*.pbw
+!**/download/*.pbw
+# Joined from src/ by the build
+/*/plugin.js

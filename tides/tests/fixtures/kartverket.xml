@@ -1,0 +1,15 @@
+<tide>
+<locationdata>
+<location name="Tromsø" code="TOS" latitude="69.655000" longitude="18.965000" delay="-5" factor="1.07" obsname="Tromsø" obscode="TOS" descr="Tides adjusted with -5 minutes and height factor 1.07 from Tromsø"/>
+<reflevelcode>CD</reflevelcode>
+<data type="prediction" unit="cm" qualityFlag="2" qualityClass="Quality OK" qualityDescription="Data with good quality suited for most uses: Either it has been verified against measurements that the data mostly represents the physical conditions, or we assume the data represents the physical conditions, but it has not been verified against measurements.">
+<waterlevel value="77.9" time="2026-12-23T05:10:00+00:00" flag="low"/>
+<waterlevel value="309.1" time="2026-12-23T11:27:00+00:00" flag="high"/>
+<waterlevel value="78.0" time="2026-12-23T17:41:00+00:00" flag="low"/>
+<waterlevel value="306.8" time="2026-12-23T23:50:00+00:00" flag="high"/>
+<waterlevel value="70.1" time="2026-12-24T06:02:00+00:00" flag="low"/>
+<waterlevel value="321.4" time="2026-12-24T12:16:00+00:00" flag="high"/>
+<waterlevel value="62.9" time="2026-12-24T18:32:00+00:00" flag="low"/>
+</data>
+</locationdata>
+</tide>

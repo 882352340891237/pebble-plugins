@@ -1,0 +1,47 @@
+{
+  "name": "public-holidays",
+  "author": "Public Holidays",
+  "version": "1.0.1",
+  "keywords": ["pebble-plugin"],
+  "license": "GPL-3.0-only",
+  "private": true,
+  "dependencies": {},
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "pebble": {
+    "displayName": "Public Holidays",
+    "uuid": "b9a763f6-36cc-440a-9ef3-1400b59cfd47",
+    "sdkVersion": "3",
+    "projectType": "plugin",
+    "configPage": "settings.html",
+    "usesPermissions": [
+      {
+        "name": "Location",
+        "reason": "To find your country and region. Your position stays on the phone.",
+        "required": false
+      }
+    ],
+    "plugin": {
+      "description": "The next public holidays for the user's country and region, or one they picked, soonest first: name, date and days left. Worked out on the phone; nothing is sent anywhere.",
+      "script": "plugin.js",
+      "sources": [
+        {
+          "category": "holidays",
+          "items": ["holiday"],
+          "properties": {
+            "name": ["shortText", "longText"],
+            "date": ["timestamp", "shortText", "longText"],
+            "days_left": ["numericValue", "shortText", "longText"],
+            "summary": ["longText"],
+            "is_today": ["boolean", "shortText"],
+            "place": ["shortText", "longText"]
+          },
+          "supportsMultiple": true,
+          "callerPermissions": ["Location"],
+          "suggestedRefreshIntervalSec": 1800
+        }
+      ]
+    }
+  }
+}

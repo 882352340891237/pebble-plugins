@@ -1,0 +1,17 @@
+{
+  "table": {
+    "columnNames": ["time", "tide_time_category", "Water_Level_ODMalin"],
+    "columnTypes": ["String", "String", "double"],
+    "columnUnits": ["UTC", null, "metres"],
+    "rows": [
+      ["2026-12-24T04:45:00Z", "HIGH", 2.371],
+      ["2026-12-24T10:50:00Z", "LOW", -2.205],
+      ["2026-12-24T17:15:00Z", "HIGH", 2.291],
+      ["2026-12-24T23:10:00Z", "LOW", -2.034],
+      ["2026-12-25T05:35:00Z", "HIGH", 2.532],
+      ["2026-12-25T11:40:00Z", "LOW", -2.379],
+      ["2026-12-25T18:05:00Z", "HIGH", 2.365],
+      ["2026-12-25T23:55:00Z", "LOW", -2.067]
+    ]
+  }
+}

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The settings page. It talks to src/plugin.js with Pebble.sendMessage; every change is saved straight away. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Public Holidays</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #f3f3f5; --card: #ffffff; --text: #1b1b1f; --quiet: #5d5d66; --line: #dcdce2; --accent: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #121214; --card: #1e1e22; --text: #ececf0; --quiet: #a3a3ad; --line: #34343b; --accent: #ff8a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: var(--page); color: var(--text); font: 16px/1.4 system-ui, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; }
+  h1 { margin: 24px 4px 8px; font-size: 15px; font-weight: 600; color: var(--quiet); }
+  h1:first-child { margin-top: 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0 16px; }
+  .row { padding: 12px 0; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  label.choice { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+  input[type=radio] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); flex: none; }
+  label.field { display: block; font-size: 14px; color: var(--quiet); }
+  select { display: block; width: 100%; min-height: 48px; margin-top: 4px; padding: 0 12px; font: inherit; color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px; appearance: none; padding-right: 40px;
+    background: var(--page) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center; }
+  .holiday { display: flex; justify-content: space-between; gap: 16px; }
+  .holiday b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+  .quiet { font-size: 14px; color: var(--quiet); }
+  .left { flex: none; text-align: right; }
+  p { margin: 8px 4px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Holidays for</h1>
+  <div class="card">
+    <label class="row choice"><input type="radio" name="mode" id="automatic" checked>
+      <span>Where I am<span class="quiet" id="located"></span></span></label>
+    <label class="row choice"><input type="radio" name="mode" id="manual"> <span>A place I pick</span></label>
+    <div class="row" id="pickers" hidden>
+      <label class="field">Country <select id="country"></select></label>
+      <label class="field" id="regionField" style="margin-top: 12px">Region <select id="region"></select></label>
+    </div>
+  </div>
+
+  <h1 id="listTitle">Next holidays</h1>
+  <div class="card" id="holidays"><div class="row quiet">Loading…</div></div>
+  <p class="quiet" id="note"></p>
+</main>
+<script>
+'use strict';
+const element = id => document.getElementById(id);
+let choices = [];
+let locatedCode = null;   // the place found automatically, which the pickers start on
+
+function fillSelect(select, options, value) {
+  select.replaceChildren(...options.map(option => new Option(option.name, option.code)));
+  select.value = value;
+}
+
+function showRegions(countryCode, chosenCode) {
+  const country = choices.find(choice => choice.code === countryCode);
+  const regions = country ? country.regions : [];
+  element('regionField').hidden = !regions.length;
+  fillSelect(element('region'), [{ code: countryCode, name: 'Whole country' }, ...regions], chosenCode);
+}
+
+function holidayRow(holiday) {
+  const row = document.createElement('div');
+  row.className = 'row holiday';
+  const text = document.createElement('div');
+  const name = document.createElement('b');
+  name.textContent = holiday.name;
+  const date = document.createElement('span');
+  date.className = 'quiet';
+  date.textContent = holiday.date;
+  text.append(name, date);
+  const left = document.createElement('div');
+  left.className = 'quiet left';
+  left.textContent = holiday.left;
+  row.append(text, left);
+  return row;
+}
+
+function emptyText(state) {
+  if (!state.place) return 'Your location isn’t available. Allow it for Public Holidays in the Pebble app, or pick a place.';
+  if (!state.place.listCode) return `There’s no holiday list for ${state.place.name}. Pick another place if you need one.`;
+  return `The list ends in ${state.lastYear}.`;
+}
+
+function show(state) {
+  if (!state.chosen && state.place) locatedCode = state.place.listCode;
+  element('automatic').checked = !state.chosen;
+  element('manual').checked = !!state.chosen;
+  element('pickers').hidden = !state.chosen;
+  element('located').textContent = !state.chosen && state.place ? `: ${state.place.name}` : '';
+  if (state.chosen) {
+    const country = state.chosen.split('-')[0];
+    element('country').value = country;
+    showRegions(country, state.chosen);
+  }
+  if (state.holidays.length) {
+    element('holidays').replaceChildren(...state.holidays.map(holidayRow));
+  } else {
+    const empty = document.createElement('div');
+    empty.className = 'row';
+    empty.textContent = emptyText(state);
+    element('holidays').replaceChildren(empty);
+  }
+  element('note').textContent = `Dates run to the end of ${state.lastYear}. One-off holidays announced later aren’t included, ` +
+    'and Islamic holidays can move by a day.';
+}
+
+// Only the reply to the newest message counts.
+let messageNumber = 0;
+async function send(message) {
+  const number = ++messageNumber;
+  try {
+    const state = await Pebble.sendMessage('plugin', message);
+    if (number !== messageNumber) return;
+    if (state.error) throw new Error(state.error);
+    if (state.choices) {
+      choices = state.choices;
+      fillSelect(element('country'), choices, choices[0].code);
+    }
+    show(state);
+  } catch (error) {
+    element('holidays').textContent = `Something went wrong: ${error.message || error}`;
+  }
+}
+
+function defaultCountry() {
+  const fromLanguage = (navigator.language.split('-')[1] || '').toUpperCase();
+  return choices.some(choice => choice.code === fromLanguage) ? fromLanguage : choices[0].code;
+}
+
+element('automatic').addEventListener('change', () => send({ type: 'choose', code: null }));
+element('manual').addEventListener('change', () => send({ type: 'choose', code: locatedCode || defaultCountry() }));
+element('country').addEventListener('change', event => send({ type: 'choose', code: event.target.value }));
+element('region').addEventListener('change', event => send({ type: 'choose', code: event.target.value }));
+
+Pebble.addEventListener('ready', event => {
+  if (!event || !event.target || event.target === 'plugin') send({ type: 'open' });
+});
+</script>
+</body>
+</html>

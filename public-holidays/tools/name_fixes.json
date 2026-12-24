@@ -1,0 +1,30 @@
+{
+  "places": {
+    "CL-NU-CH": "Chillán",
+    "DE-BY-A": "Augsburg",
+    "DE-BY-KATH": "Mostly Catholic places",
+    "DE-TH-EIC": "Eichsfeld",
+    "NZ-AUK": "Auckland",
+    "NZ-CAN-TIMARU": "South Canterbury",
+    "NZ-MWT": "Manawatū-Whanganui",
+    "NZ-OTA": "Otago",
+    "NZ-WGN": "Wellington",
+    "NZ-WTC": "West Coast",
+    "NZ-WTC-BULLER": "Buller"
+  },
+  "holidays": [
+    {"places": ["AS", "GU", "MP", "PR", "US", "VI"], "names": {"Labour": "Labor"}},
+    {"places": ["NZ"], "names": {"ANZAC": "Anzac"}},
+    {"places": ["NZ-NSN", "NZ-TAS", "NZ-WTC-BULLER"], "names": {"Provincial anniversary day": "Nelson Anniversary Day"}},
+    {"places": ["NZ-AUK", "NZ-BOP", "NZ-GIS", "NZ-NTL", "NZ-WKO"], "names": {"Provincial anniversary day": "Auckland Anniversary Day"}},
+    {"places": ["NZ-CIT"], "names": {"Provincial anniversary day": "Chatham Islands Anniversary Day"}},
+    {"places": ["NZ-HKB"], "names": {"Provincial anniversary day": "Hawke's Bay Anniversary Day"}},
+    {"places": ["NZ-MBH"], "names": {"Provincial anniversary day": "Marlborough Anniversary Day"}},
+    {"places": ["NZ-OTA"], "names": {"Provincial anniversary day": "Otago Anniversary Day"}},
+    {"places": ["NZ-STL"], "names": {"Provincial anniversary day": "Southland Anniversary Day"}},
+    {"places": ["NZ-TKI"], "names": {"Provincial anniversary day": "Taranaki Anniversary Day"}},
+    {"places": ["NZ-MWT", "NZ-WGN"], "names": {"Provincial anniversary day": "Wellington Anniversary Day"}},
+    {"places": ["NZ-WTC"], "names": {"Provincial anniversary day": "Westland Anniversary Day"}},
+    {"places": ["TN"], "names": {"عيد الثورة و الشباب": "Revolution and Youth Day", "عيد الشهداء": "Martyrs' Day", "عيد الجمهورية": "Republic Day", "عيد المرأة": "Women's Day", "عيد الجلاء": "Evacuation Day", "عيد الإستقلال": "Independence Day"}}
+  ]
+}

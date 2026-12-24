@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The settings page. It talks to src/plugin.js with Pebble.sendMessage; every change is saved straight away. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tides</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #f3f3f5; --card: #ffffff; --text: #1b1b1f; --quiet: #5d5d66; --line: #dcdce2; --accent: #0b6e8f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #121214; --card: #1e1e22; --text: #ececf0; --quiet: #a3a3ad; --line: #34343b; --accent: #6fd0ee; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: var(--page); color: var(--text); font: 16px/1.4 system-ui, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; }
+  h1 { margin: 24px 4px 8px; font-size: 15px; font-weight: 600; color: var(--quiet); }
+  h1:first-child { margin-top: 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0 16px; }
+  .row { padding: 12px 0; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  label.choice { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+  input[type=radio] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); flex: none; }
+  input[type=search] { display: block; width: 100%; min-height: 48px; padding: 0 12px; font: inherit; color: var(--text);
+    background: var(--page); border: 1px solid var(--line); border-radius: 8px; }
+  #results { max-height: 300px; overflow-y: auto; border-top: 1px solid var(--line); }
+  #results button { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; min-height: 48px;
+    padding: 8px 0; font: inherit; text-align: left; color: var(--text); background: none; border: 0; border-top: 1px solid var(--line); }
+  #results button:first-child { border-top: 0; }
+  #results button[aria-pressed=true] { font-weight: 600; color: var(--accent); }
+  #results span:first-child { overflow-wrap: anywhere; min-width: 0; }
+  .tide { display: flex; justify-content: space-between; gap: 16px; }
+  .tide b { display: block; font-weight: 500; }
+  .quiet { font-size: 14px; color: var(--quiet); }
+  .left { flex: none; text-align: right; }
+  p { margin: 8px 4px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tides for</h1>
+  <div class="card">
+    <label class="row choice"><input type="radio" name="mode" id="automatic" checked>
+      <span>Where I am<span class="quiet" id="located"></span></span></label>
+    <label class="row choice"><input type="radio" name="mode" id="manual">
+      <span>A station I pick<span class="quiet" id="picked"></span></span></label>
+    <div class="row" id="picker" hidden>
+      <input type="search" id="search" placeholder="Search stations by name" aria-label="Search stations by name" autocomplete="off">
+      <p class="quiet" id="resultsTitle"></p>
+      <div id="results"></div>
+    </div>
+  </div>
+
+  <h1>Heights in</h1>
+  <div class="card">
+    <label class="row choice"><input type="radio" name="unit" value="" checked> <span>Same as the Pebble app</span></label>
+    <label class="row choice"><input type="radio" name="unit" value="m"> <span>Metres</span></label>
+    <label class="row choice"><input type="radio" name="unit" value="ft"> <span>Feet</span></label>
+  </div>
+
+  <h1>Next tides</h1>
+  <div class="card" id="tides"><div class="row quiet">Loading…</div></div>
+  <p class="quiet" id="note"></p>
+  <p class="quiet" id="notice"></p>
+</main>
+<script>
+'use strict';
+const element = id => document.getElementById(id);
+const units = [...document.querySelectorAll('input[name=unit]')];
+let chosenKey = null;
+let wantsPicker = false;   // "A station I pick" is ticked, but no station has been picked yet
+
+function textElement(tag, text, className) {
+  const made = document.createElement(tag);
+  made.textContent = text;
+  if (className) made.className = className;
+  return made;
+}
+
+function showResults(rows) {
+  const isSearch = !!element('search').value.trim();
+  element('resultsTitle').textContent = rows.length ? (isSearch ? 'Best matches' : 'Nearest first')
+    : isSearch ? 'No station found.' : 'No station within 100 km. Type part of a name.';
+  element('results').hidden = !rows.length;
+  element('results').replaceChildren(...rows.map(row => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(row.key === chosenKey));
+    button.append(textElement('span', row.name),
+      textElement('span', row.km === null ? row.service : `${row.km} km`, 'quiet left'));
+    button.addEventListener('click', () => {
+      element('search').value = '';
+      send({ type: 'choose', key: row.key });
+    });
+    return button;
+  }));
+}
+
+function tideRow(tide) {
+  const row = document.createElement('div');
+  row.className = 'row tide';
+  const text = document.createElement('div');
+  text.append(textElement('b', `${tide.type} ${tide.time}`), textElement('span', tide.day, 'quiet'));
+  row.append(text, textElement('div', tide.height, 'left'));
+  return row;
+}
+
+function noteText(state) {
+  const { place } = state;
+  if (!place) return '';
+  const now = state.now ? `Now about ${state.now}, ${state.rising ? 'rising' : 'falling'}. ` : '';
+  const standIn = place.isStandIn ? 'The official service didn’t answer, so these are less exact. ' : '';
+  return `${now}${standIn}Source: ${place.service}. Heights are above ${place.level}. ` +
+    'Times are in your phone’s time zone. Not for navigation.';
+}
+
+function show(state) {
+  chosenKey = state.chosen ? state.chosen.key : null;
+  if (chosenKey) wantsPicker = false;
+  const picking = !!chosenKey || wantsPicker;
+  element('automatic').checked = !picking;
+  element('manual').checked = picking;
+  element('picker').hidden = !picking;
+  const { place } = state;
+  const distance = place && place.km ? `, ${place.km} km` : '';
+  element('located').textContent = !picking && place ? `: ${place.name}${distance}` : '';
+  element('picked').textContent = state.chosen ? `: ${state.chosen.name}` : '';
+  for (const unit of units) unit.checked = unit.value === (state.unit || '');
+  if (picking && !element('search').value) {
+    showResults(state.nearby || []);
+  }
+  if (state.tides.length) {
+    element('tides').replaceChildren(...state.tides.map(tideRow));
+  } else {
+    element('tides').replaceChildren(textElement('div', state.problem || 'No tides.', 'row'));
+  }
+  element('note').textContent = noteText(state);
+  element('notice').textContent = place && place.notice ? place.notice : '';
+}
+
+// Only the reply to the newest message counts.
+let messageNumber = 0;
+async function send(message) {
+  const number = ++messageNumber;
+  try {
+    const state = await Pebble.sendMessage('plugin', message);
+    if (number !== messageNumber) return;
+    if (state.error) throw new Error(state.error);
+    show(state);
+  } catch (error) {
+    element('tides').textContent = `Something went wrong: ${error.message || error}`;
+  }
+}
+
+let searchNumber = 0;
+async function search() {
+  const number = ++searchNumber;
+  const text = element('search').value;
+  const reply = await Pebble.sendMessage('plugin', { type: 'search', text });
+  if (number !== searchNumber) return;
+  showResults(reply.results || []);
+}
+
+let searchTimer = null;
+element('search').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(search, 200);
+});
+element('automatic').addEventListener('change', () => {
+  wantsPicker = false;
+  element('search').value = '';
+  send({ type: 'choose', key: null });
+});
+element('manual').addEventListener('change', () => {
+  wantsPicker = true;
+  element('picker').hidden = false;
+  search();
+});
+for (const unit of units) unit.addEventListener('change', () => send({ type: 'unit', unit: unit.value }));
+
+Pebble.addEventListener('ready', event => {
+  if (!event || !event.target || event.target === 'plugin') send({ type: 'open' });
+});
+</script>
+</body>
+</html>

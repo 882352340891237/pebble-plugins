@@ -1,0 +1,97 @@
+{
+  "name": "tides",
+  "author": "Tides",
+  "version": "1.0.0",
+  "keywords": ["pebble-plugin"],
+  "license": "GPL-3.0-only",
+  "private": true,
+  "dependencies": {},
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "test:live": "node tests/live.js"
+  },
+  "pebble": {
+    "displayName": "Tides",
+    "uuid": "b8377844-0670-4c60-8e6a-c6fcb6dbb3c1",
+    "sdkVersion": "3",
+    "projectType": "plugin",
+    "configPage": "settings.html",
+    "usesPermissions": [
+      {
+        "name": "Location",
+        "reason": "To find the nearest tide station. Or pick a station yourself.",
+        "required": false
+      },
+      {
+        "name": "Internet",
+        "parameters": { "domains": ["api-iwls.dfo-mpo.gc.ca"] },
+        "reason": "To get tides for Canada. Only the station's number is sent.",
+        "required": false
+      },
+      {
+        "name": "Internet",
+        "parameters": { "domains": ["erddap.marine.ie"] },
+        "reason": "To get tides for Ireland. Only the station's name is sent.",
+        "required": false
+      },
+      {
+        "name": "Internet",
+        "parameters": { "domains": ["static.charts.linz.govt.nz"] },
+        "reason": "To get tides for New Zealand. Only the station's name is sent.",
+        "required": false
+      },
+      {
+        "name": "Internet",
+        "parameters": { "domains": ["vannstand.kartverket.no"] },
+        "reason": "To get tides for Norway. Sends your position, rounded to about 1 km.",
+        "required": false
+      },
+      {
+        "name": "Internet",
+        "parameters": { "domains": ["api.tidesandcurrents.noaa.gov"] },
+        "reason": "To get tides for the US and Pacific. Only the station's number is sent.",
+        "required": false
+      },
+      {
+        "name": "Internet",
+        "parameters": { "domains": ["marine-api.open-meteo.com"] },
+        "reason": "To get tides everywhere else. Sends your position, rounded to about 1 km.",
+        "required": false
+      }
+    ],
+    "plugin": {
+      "description": "High and low tides at the nearest official station, or one the user picked, with times and heights; elsewhere from an ocean model. For general interest, not for navigation.",
+      "script": "plugin.js",
+      "sources": [
+        {
+          "category": "tides",
+          "items": ["station"],
+          "properties": {
+            "name": ["shortText", "longText"],
+            "next_high": ["timestamp", "shortText", "longText"],
+            "next_high_height": ["numericValue", "shortText", "longText"],
+            "next_low": ["timestamp", "shortText", "longText"],
+            "next_low_height": ["numericValue", "shortText", "longText"],
+            "next_tide": ["timestamp", "shortText", "longText"],
+            "next_tide_height": ["numericValue", "shortText", "longText"],
+            "next_tide_type": ["shortText", "longText"],
+            "last_tide": ["timestamp", "shortText", "longText"],
+            "last_tide_height": ["numericValue", "shortText", "longText"],
+            "last_tide_type": ["shortText", "longText"],
+            "height_now": ["numericValue", "shortText", "longText"],
+            "rising": ["boolean", "shortText", "longText"],
+            "summary": ["shortText", "longText"],
+            "source": ["shortText", "longText"],
+            "updated": ["timestamp"],
+            "tide_times": ["series.timestamp", "series.shortText"],
+            "tide_heights": ["series.numericValue", "series.shortText"],
+            "tide_highs": ["series.boolean"]
+          },
+          "supportsMultiple": false,
+          "callerPermissions": ["Location"],
+          "suggestedRefreshIntervalSec": 600
+        }
+      ]
+    }
+  }
+}
