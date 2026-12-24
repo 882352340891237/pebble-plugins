@@ -1,7 +1,7 @@
 {
   "name": "tides",
   "author": "Tides",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "keywords": ["pebble-plugin"],
   "license": "GPL-3.0-only",
   "private": true,
@@ -19,43 +19,43 @@
     "usesPermissions": [
       {
         "name": "Location",
-        "reason": "To find the nearest sea and its tide station. Or pick a station yourself.",
+        "reason": "Finds the nearest sea and its tides. Or pick a station yourself.",
         "required": false
       },
       {
         "name": "Internet",
         "parameters": { "domains": ["api-iwls.dfo-mpo.gc.ca"] },
-        "reason": "To get tides for Canada. Only the station's number is sent.",
+        "reason": "Canadian Hydrographic Service: official tide times for Canada.",
         "required": false
       },
       {
         "name": "Internet",
         "parameters": { "domains": ["erddap.marine.ie"] },
-        "reason": "To get tides for Ireland. Only the station's name is sent.",
+        "reason": "Marine Institute: official tide times for Ireland.",
         "required": false
       },
       {
         "name": "Internet",
         "parameters": { "domains": ["static.charts.linz.govt.nz"] },
-        "reason": "To get tides for New Zealand. Only the station's name is sent.",
+        "reason": "LINZ: official tide times for New Zealand.",
         "required": false
       },
       {
         "name": "Internet",
         "parameters": { "domains": ["vannstand.kartverket.no"] },
-        "reason": "To get tides for Norway. Sends the point on the shore nearest to you, or your own position out at sea, rounded to about 1 km.",
+        "reason": "Kartverket: official tide times for Norway.",
         "required": false
       },
       {
         "name": "Internet",
         "parameters": { "domains": ["api.tidesandcurrents.noaa.gov"] },
-        "reason": "To get tides for the US and Pacific. Only the station's number is sent.",
+        "reason": "NOAA: official tide times for the US and the Pacific.",
         "required": false
       },
       {
         "name": "Internet",
         "parameters": { "domains": ["marine-api.open-meteo.com"] },
-        "reason": "To get tides everywhere else. Sends the point on the shore nearest to you, or your own position out at sea, rounded to about 1 km.",
+        "reason": "Open-Meteo: tides where there's no official station.",
         "required": false
       }
     ],

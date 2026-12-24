@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Each internet permission names the organisation and says what it's for.
+
 ## 1.1.0
 
 - New readings: distance and direction to the nearest sea. Also on the settings page.

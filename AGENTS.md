@@ -68,7 +68,7 @@ New years of data: run `tools/build_holidays.js`, then `tools/build_places.py` (
 
 Why it is the way it is:
 
-- **Stations before positions.** A service that has stations only gets a station's id. Norway and Open-Meteo answer for positions, so they get the nearest point on the shore, and everything sent to them goes through `roundPosition`. If you add a service, update the privacy table in the README, the permission's reason in `package.json` and `STORE.md`.
+- **Stations before positions.** A service that has stations only gets a station's id. Norway and Open-Meteo answer for positions, so they get the nearest point on the shore, and everything sent to them goes through `roundPosition`. If you add a service, give it its own permission in `package.json`, with a short reason that names the organisation and what it's for, and update the privacy text in the README and `STORE.md`.
 - **Property names match Tides Waves Wind's `tides/station`,** so a watchface can use either. `height_now`, `source`, `sea_distance` and `sea_direction` are extra.
 - **Stations belong to water.** `tools/build_coast.py` gives every stretch of coast the station nearest by water, worked out once on a fine grid, so the phone only looks it up. Run it again after `tools/build_stations.py`; a test checks that the two match.
 - **The coastline is split into square degrees,** decoded when needed. A lookup takes about a millisecond on a computer and the file is 1.4 MB (1 MB zipped). Tolerances at the top of the tool trade size for detail.
